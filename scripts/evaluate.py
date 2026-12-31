@@ -4,8 +4,7 @@
     python scripts/evaluate.py --dir my_cases/    # your own: a folder of .txt/.pdf + labels.json
 
 labels.json maps filename -> {"invoice_number", "invoice_date", "due_date", "vendor", "total", "currency"}
-(use null for a field that is genuinely absent). Run this on REAL documents before quoting an
-accuracy number anywhere: synthetic data comes from our own generator and flatters the extractor.
+(use null for a field that is genuinely absent).
 """
 import argparse
 import json

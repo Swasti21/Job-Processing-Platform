@@ -67,7 +67,7 @@ All tests were performed with `PROCESSING_DELAY_MS=0` and `FAILURE_RATE=0` to me
 2. **Suspect (b): Every job updates the same `batches` row in `app/processing.py` (`_count_and_notify`)**
    - **Verdict**: **Confirmed (Primary Bottleneck)**.
    - **Evidence**:
-     - `docker stats` during baseline runs showed `job-platform-postgres-1` under sustained heavy CPU load (reaching up to 331% CPU with 74 active process connections), while workers spent most of their time waiting on Postgres locks.
+     - `docker stats` during baseline runs ([stats_2_workers.txt](benchmarks/stats_2_workers.txt), [stats_4_workers.txt](benchmarks/stats_4_workers.txt)) showed `job-platform-postgres-1` under sustained heavy CPU load (reaching up to 331% CPU with 74 active process connections), while workers spent most of their time waiting on Postgres locks.
      - Isolated PostgreSQL micro-benchmarks:
        - 960 concurrent updates on **distinct rows** across 32 connections: **608.8 ops/sec** (1.577 s).
        - 960 concurrent updates on the **exact same row** across 32 connections: **78.0 ops/sec** (12.302 s) — an **8x degradation** purely due to row-level exclusive lock contention.

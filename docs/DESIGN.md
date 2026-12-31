@@ -1,10 +1,4 @@
-# Distributed Job Processing Platform: one-day plan
-
-**Goal:** upload a batch of documents (5,000+), process them asynchronously across horizontally scalable workers, retry failures, show live progress, and measure extraction accuracy against labelled test cases.
-
-**Cut for day one (listed under "Later"):** auth, real OCR/ML models, Alembic migrations, object storage, Kubernetes, metrics dashboards.
-
----
+# Design
 
 ## 1. Tools
 
@@ -84,21 +78,7 @@ Extracted `fields`: `invoice_number, invoice_date, due_date, vendor, total, curr
 | POST | `/api/batches/{id}/requeue` | re-publish PENDING jobs |
 | WS | `/ws/batches/{id}` | live `{total, completed, failed, status}` |
 
-## 5. Timeline (about 8 hours if you build from scratch)
-
-| Hours | Step | Done when |
-|---|---|---|
-| 0.5 | Compose file: Postgres + Kafka; models + `create_all` | `docker compose up postgres kafka` is healthy, tables exist |
-| 1.0 | Extraction + synthetic data + `scripts/evaluate.py` | accuracy script prints per-field numbers |
-| 1.5 | API: create batch, bulk insert, publish to Kafka | `POST /synthetic` returns a batch, topic has 5,000 messages |
-| 1.5 | Worker: consume, claim, extract, write result | batch reaches DONE with one worker |
-| 1.0 | Retries + DLQ + idempotency | injected failures recover; corrupt docs land in the DLQ |
-| 1.0 | WebSocket progress via LISTEN/NOTIFY + simple UI | progress bar moves live |
-| 1.0 | Tests, Dockerfile, README, `--scale worker=3` run | `pytest` green, all services start with one command |
-
-**This repo already contains all of it.** Your day becomes: run it (30 min), read each module in the order above (2 h), run the load test and failure drills (1 h), swap in real documents for the accuracy check (2 h), and be ready to explain every design choice (1 h).
-
-## 6. Later
+## 5. Future improvements
 
 - Replace regex with OCR (Tesseract) or an LLM extractor behind `extract_document`.
 - Transactional outbox so DB commit and Kafka publish cannot diverge (today `/requeue` is the manual fix).
