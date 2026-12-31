@@ -68,7 +68,18 @@ Verified (in a sandbox with a real PostgreSQL 16, no Docker or Kafka available t
 - A 5,000-document batch ran end to end through the API with the in-memory bus (`BUS=local`), progress streamed over a real WebSocket, and ~150 injected transient failures all recovered through retries.
 - aiokafka call signatures were checked against the installed library.
 
-**Not verified: the Docker Compose stack and the real Kafka path.** Treat the first `docker compose up` as your integration test. If Kafka misbehaves, check `docker compose logs kafka`, and use the `BUS=local` fallback above to keep working.
+Verified with Docker Compose and real Kafka (see [docs/BENCHMARKS.md](docs/BENCHMARKS.md)):
+- **Docker Compose stack**: `postgres:16-alpine`, `apache/kafka:3.8.0` (single-node KRaft), `api`, and scaled `worker` containers ran via Compose (`name: job-platform`, `BUS=kafka`, `KAFKA_BOOTSTRAP=kafka:9092`, `TOPIC_PARTITIONS=6`, `WORKER_CONCURRENCY=16`, `PROCESSING_DELAY_MS=0`, `FAILURE_RATE=0`). Baseline container metrics are captured in `stats_2_workers.txt` and `stats_4_workers.txt`.
+- **Real Kafka load tests** (`scripts/load_test.py --count 5000`, `corrupt_rate=0.02`, 5,000 synthetic docs through `api` → Kafka → workers → PostgreSQL):
+  - Baseline (before the `_count_and_notify` fix): 2 workers finished in 136.0 s (37 docs/sec; 4,895 completed, 105 failed); 4 workers finished in 98.9 s (51 docs/sec; 4,906 completed, 94 failed).
+  - Post-fix: 2 workers finished in 48.5 s (103 docs/sec; 4,912 completed, 88 failed); 4 workers finished in 50.8 s (98 docs/sec; 4,905 completed, 95 failed).
+  - Corrupt documents raised `PermanentError` and bypassed retries to `documents.dlq`.
+- **Health check and UI flow**: in the running Compose stack, `GET /health` returned `{"status":"ok","bus":"kafka"}`, `aiokafka` workers joined consumer group `doc-workers` across the 6 partitions for `documents.submitted` and `documents.retry`, and a 3-file `.txt` upload completed end to end in the UI (`static/index.html`) with results downloaded.
+
+**Still not verified:**
+- The Kafka retry path (`documents.retry`) under transient failures: the benchmark runs used `FAILURE_RATE=0`, so zero messages were queued for retry.
+- Failure drills (`docker compose kill worker` / restart) and lease reclaim over real Kafka redelivery.
+- Post-fix `docker stats` logs were not saved to the repo (`stats_2_workers.txt` and `stats_4_workers.txt` only cover the baseline runs), and the Docker daemon was stopped during this audit so the Compose stack could not be re-run here. If Kafka misbehaves, check `docker compose logs kafka`, and use the `BUS=local` fallback above to keep working.
 
 ## Before you put numbers on your resume
 
